@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AGY Browser Copilot — İnteraktif Test Formu</title>
+  <style>
+    :root {
+      --navy: #18274A;
+      --ocean: #31B7BC;
+      --bg: #0b1220;
+      --card: #121c2e;
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; color: var(--ocean); }
+    .sub { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+    .field { margin-bottom: 16px; }
+    label.lbl { display: block; font-weight: 700; margin-bottom: 6px; font-size: 13px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    legend { font-weight: 700; font-size: 13px; color: var(--ocean); padding: 0 6px; }
+    .opt-label { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; font-size: 13px; }
+    .custom-combo { position: relative; }
+    .combo-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .combo-menu {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      background: var(--navy);
+      border: 1px solid var(--ocean);
+      border-radius: 7px;
+      z-index: 20;
+      padding: 4px;
+    }
+    .combo-menu[hidden] { display: none; }
+    .combo-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .combo-opt:hover { background: rgba(49, 183, 188, 0.25); }
+    .btn-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    button.primary {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      background: var(--ocean);
+      color: #062129;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .summary-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      line-height: 1.6;
+    }
+    .done-banner {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid #22c55e;
+      color: #86efac;
+      font-weight: 700;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AGY Browser Copilot — Deneme Formu ve Geri Sayımlı Next Testi</h1>
+    <p class="sub">Bu sayfa metin girişi, radio seçimi, klasik açılır menü, özel açılır menü ve geri sayımlı Next butonunu test etmek içindir.</p>
+
+    <section id="step1">
+      <div class="field">
+        <label class="lbl" for="fullName">Ad Soyad</label>
+        <input id="fullName" name="fullName" type="text" placeholder="Örn. Ceyhun Özgür Gönül">
+      </div>
+      <div class="field">
+        <label class="lbl" for="dept">Departman / Birim</label>
+        <input id="dept" name="dept" type="text" placeholder="Örn. IT & AI Enablement">
+      </div>
+
+      <fieldset>
+        <legend>Soru 1: Türkiye'nin başkenti hangi ildir?</legend>
+        <label class="opt-label"><input type="radio" name="q1" value="İstanbul"> İstanbul</label>
+        <label class="opt-label"><input type="radio" name="q1" value="Ankara"> Ankara</label>
+        <label class="opt-label"><input type="radio" name="q1" value="İzmir"> İzmir</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Soru 2: HTTP 200 durum kodu ne anlama gelir?</legend>
+        <label class="opt-label"><input type="radio" name="q2" value="Sayfa bulunamadı (Not Found)"> Sayfa bulunamadı (Not Found)</label>
+        <label class="opt-label"><input type="radio" name="q2" value="Sunucu hatası"> Sunucu hatası</label>
+        <label class="opt-label"><input type="radio" name="q2" value="Başarılı (OK)"> Başarılı (OK)</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Soru 3: Python'da bir listenin sonuna eleman eklemek için hangi metot kullanılır?</legend>
+        <label class="opt-label"><input type="radio" name="q3" value="append()"> append()</label>
+        <label class="opt-label"><input type="radio" name="q3" value="push()"> push()</label>
+        <label class="opt-label"><input type="radio" name="q3" value="addLast()"> addLast()</label>
+      </fieldset>
+
+      <div class="field">
+        <label class="lbl" for="citySelect">Şehir Seçimi (Klasik Açılır Menü)</label>
+        <select id="citySelect" name="city">
+          <option value="">Seçiniz…</option>
+          <option value="İstanbul">İstanbul</option>
+          <option value="Ankara">Ankara</option>
+          <option value="Antalya">Antalya</option>
+          <option value="İzmir">İzmir</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="lbl" id="workModeLabel">Çalışma Modeli (Özel Combobox Menü)</label>
+        <div class="custom-combo">
+          <button id="workModeBtn" type="button" class="combo-btn" role="combobox" aria-labelledby="workModeLabel" aria-expanded="false">Seçiniz…</button>
+          <div id="workModeMenu" class="combo-menu" role="listbox" hidden>
+            <button type="button" class="combo-opt" role="option" data-val="Hibrit">Hibrit</button>
+            <button type="button" class="combo-opt" role="option" data-val="Uzaktan">Uzaktan</button>
+            <button type="button" class="combo-opt" role="option" data-val="Ofis">Ofis</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="opt-label">
+        <input id="confirmCheck" type="checkbox">
+        <span>Bilgilerin doğruluğunu onaylıyorum</span>
+      </label>
+
+      <div class="btn-row">
+        <button id="nextBtn" type="button" class="primary" disabled>Next (5s)</button>
+      </div>
+    </section>
+
+    <section id="step2" hidden>
+      <h2 style="margin-top:0;font-size:16px;color:var(--ocean);">Adım 2 — Gönderilen Yanıtlar</h2>
+      <div id="summaryBox" class="summary-box"></div>
+      <div class="btn-row">
+        <button id="finishBtn" type="button" class="primary" disabled>Tamamla (3s)</button>
+      </div>
+      <div id="doneBanner" class="done-banner" hidden>✓ Form başarıyla tamamlandı!</div>
+    </section>
+  </div>
+
+  <script>
+    let selectedWorkMode = "";
+    const workModeBtn = document.getElementById("workModeBtn");
+    const workModeMenu = document.getElementById("workModeMenu");
+    workModeBtn.addEventListener("click", () => {
+      const open = workModeMenu.hidden;
+      workModeMenu.hidden = !open;
+      workModeBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.querySelectorAll(".combo-opt").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        selectedWorkMode = opt.dataset.val;
+        workModeBtn.textContent = selectedWorkMode;
+        workModeMenu.hidden = true;
+        workModeBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+
+    const nextBtn = document.getElementById("nextBtn");
+    let sec1 = 5;
+    const t1 = setInterval(() => {
+      sec1 -= 1;
+      if (sec1 <= 0) {
+        clearInterval(t1);
+        nextBtn.disabled = false;
+        nextBtn.textContent = "Next";
+      } else {
+        nextBtn.textContent = `Next (${sec1}s)`;
+      }
+    }, 1000);
+
+    nextBtn.addEventListener("click", () => {
+      const q1 = document.querySelector('input[name="q1"]:checked')?.value || "(seçilmedi)";
+      const q2 = document.querySelector('input[name="q2"]:checked')?.value || "(seçilmedi)";
+      const q3 = document.querySelector('input[name="q3"]:checked')?.value || "(seçilmedi)";
+      const summary = [
+        `Ad Soyad: ${document.getElementById("fullName").value || "(boş)"}`,
+        `Departman: ${document.getElementById("dept").value || "(boş)"}`,
+        `Soru 1: ${q1}`,
+        `Soru 2: ${q2}`,
+        `Soru 3: ${q3}`,
+        `Şehir: ${document.getElementById("citySelect").value || "(seçilmedi)"}`,
+        `Çalışma Modeli: ${selectedWorkMode || "(seçilmedi)"}`,
+        `Onay: ${document.getElementById("confirmCheck").checked ? "Evet" : "Hayır"}`
+      ];
+      document.getElementById("summaryBox").innerText = summary.join("\n");
+      document.getElementById("step1").hidden = true;
+      document.getElementById("step2").hidden = false;
+
+      const finishBtn = document.getElementById("finishBtn");
+      let sec2 = 3;
+      const t2 = setInterval(() => {
+        sec2 -= 1;
+        if (sec2 <= 0) {
+          clearInterval(t2);
+          finishBtn.disabled = false;
+          finishBtn.textContent = "Tamamla";
+        } else {
+          finishBtn.textContent = `Tamamla (${sec2}s)`;
+        }
+      }, 1000);
+      finishBtn.addEventListener("click", () => {
+        document.getElementById("doneBanner").hidden = false;
+      });
+    });
+  </script>
+</body>
+</html>

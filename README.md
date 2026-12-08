@@ -1,0 +1,58 @@
+# CEO Asistan (Comet & Chrome AI Browser Copilot)
+
+Perplexity Comet, Google Chrome, Microsoft Edge ve Chromium tarayıcıları için **kredisiz**, **yerel Antigravity CLI (`agy`)** ve isteğe bağlı **Ollama** destekli yan panel sayfa okuyucu ve tarayıcı otomasyon asistanı (*Comet Computer Use* alternatifi).
+
+---
+
+## 🤖 Antigravity Kullanıyorsan: Tek Cümlede Kurulum
+
+Bu repoyu kopyalayıp kendi bilgisayarına kurmak için Antigravity sohbetine şunu yapıştırman yeterli:
+
+> `https://github.com/ceygon/ceo-asistan` reposunu bilgisayarıma klonla, `scripts/install_host.py` kurulumunu çalıştırıp ping testini doğrula, sonra bana tarayıcıda yükleyeceğim `extension` klasör yolunu söyle.
+
+---
+
+## 🔑 Arkadaşlarımın Antigravity (`agy`) Hesabı Nasıl Bağlanır?
+
+Ekstra API anahtarı, token veya ek ayar gerekmez:
+1. Bilgisayarında **Antigravity (`agy` / `agy.exe`)** kurulu ve oturum açık olması yeterlidir.
+2. `KUR.bat` (veya `python scripts/install_host.py`) çalıştığında sistemindeki `agy` yürütülebilir dosyasını **otomatik bulur**, modelleri (`agy models`) algılar ve tarayıcının Native Messaging kaydını oluşturur.
+3. Kendi yerel bilgisayarında **Ollama** kurulu olanlar alt çubuktaki **`☁️ AGY | 🦙 Ollama`** anahtarından tek tıkla kota harcamadan yerel modellere geçebilir; Ollama kurulu olmayanlarda ise eklenti doğrudan **`☁️ AGY`** ile tam işlevle çalışır.
+
+---
+
+## ✨ Öne Çıkan Özellikler
+
+- **2 Akıllı Mod (Sıfır Mod Değiştirme Eforu):**
+  - **✋ Onaylı:** Normal soru sorduğunda doğrudan yanıt verir; *"formu doldur / Next'e bas"* gibi eylem istediğinde adımları kartta gösterir, **`▶ Uygula`** dedikten sonra uygular.
+  - **⚡ Otonom:** Çok adımlı form doldurma, radio/checkbox işaretleme, klasik `<select>` + özel açılır menü (`combobox`) seçme ve sayfa geçişlerini kendisi yürütür. Parola, ödeme veya CAPTCHA görünce otomatik durup onay ister.
+- **⏳ Auto-Next (0 Kota):** AI kullanmadan *"Next, İleri, Devam, Continue"* gibi geri sayımlı/kilitli butonları 500ms'de bir izler, aktifleştiği saniye basar.
+- **⚡ Slash Komutları (`/`):** Mesaj kutusuna `/` yazınca `/ozet`, `/cevir`, `/form`, `/hata`, `/yanit` kısayolları açılır.
+- **📋 Kopyala & ↳ Kutuya Yaz:** Her yanıtın altında tek tıkla kopyalama ve sayfadaki aktif metin kutusuna doğrudan yazma düğmesi vardır.
+- **📤 AGY'ye Gönder (Canlı Ekran Köprüsü):** Açık sayfanın metnini, etkileşimli elemanlarını ve ekran görüntüsünü standart **`~/.ceo-asistan/live_context/latest_page.md`** + **`latest_screen.png`** dosyalarına kaydeder; Antigravity sohbetinde *"AGY'ye gönderdim, bak"* dediğinde doğrudan bu bağlam okunur.
+- **🛡️ Otomatik Gizlilik Maskelemesi:** API anahtarları (`sk-`, `ghp_`, `AIza`, `Bearer`) ve Luhn doğrulamalı kart numaraları modele gönderilmeden önce otomatik maskelenir (`[GİZLENDİ]`).
+
+---
+
+## 🛠️ Manuel Kurulum (Windows & macOS)
+
+### 1. Native Host Kurulumu
+- **Windows:** `KUR.bat` dosyasına çift tıkla (veya terminalde `python scripts\install_host.py` çalıştır).
+- **macOS:** `./install.sh` (veya `python3 scripts/install_host.py`) çalıştır.
+
+Çıktıda `"sonuç": "TAMAM"` ve `Native Host Ping: ok` gördükten sonra:
+
+### 2. Tarayıcıya Eklenti Yükleme (10 Saniye)
+1. Comet veya Chrome'da `comet://extensions` (veya `chrome://extensions`) aç.
+2. Sağ üstten **Geliştirici modu (Developer mode)** anahtarını aç.
+3. **Paketlenmemiş öğe yükle (Load unpacked)** butonuna basıp repo içindeki **`extension`** klasörünü seç.
+4. *(İsteğe bağlı — yerel `file://` HTML dosyalarını da okumak için)* Eklenti ayrıntılarından **Dosya URL'lerine erişime izin ver** anahtarını aç.
+
+---
+
+## 🧪 Testler
+
+```bash
+node --test tests/test_protocol.mjs
+python tests/test_host.py -v
+```

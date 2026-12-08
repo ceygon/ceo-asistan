@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+live_context/
+host/run_host.bat
+host/run_host.sh
+host/com.ceyhun.agy_copilot.json
+sandbox-cwd/*
+!sandbox-cwd/.gitkeep

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CEO Asistan</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <span id="bridgeDot" class="dot dot-connecting" title="Köprü bağlanıyor…"></span>
+        <span class="brand-title">CEO Asistan</span>
+        <span id="pageBadge" class="chip-meta" title="Sayfadaki etkileşimli eleman sayısı">0 öğe</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="badgesBtn" class="icon-btn" type="button" title="Ekranda [1] [2] numaralarını göster/gizle" aria-pressed="false">#</button>
+        <button id="newChatBtn" class="icon-btn" type="button" title="Yeni sohbet">+</button>
+        <button id="themeBtn" class="icon-btn" type="button" title="Açık / koyu tema">☀</button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Ayarlar">⚙</button>
+      </div>
+    </header>
+
+    <div class="mode-bar" role="tablist" aria-label="Çalışma Modu">
+      <button class="mode-pill active" data-mode="confirm" type="button" title="Soru sorarsan doğrudan yanıtlar; işlem istersen onayından sonra uygular">✋ Onaylı</button>
+      <button class="mode-pill" data-mode="agent" type="button" title="Soru sorarsan doğrudan yanıtlar; işlem istersen adım adım kendisi uygular">⚡ Otonom</button>
+    </div>
+
+    <div class="quick-bar">
+      <button id="solveFormBtn" class="quick-btn" type="button">📝 Formu Çöz</button>
+      <button id="autoNextToggleBtn" class="quick-btn" type="button">⏳ Auto-Next</button>
+      <button id="shareAgyBtn" class="quick-btn" type="button" title="Açık sayfayı ve ekran görüntüsünü Antigravity sohbetine aktarır">📤 AGY'ye Gönder</button>
+    </div>
+
+    <section id="settingsDrawer" class="drawer" hidden>
+      <div class="drawer-head">
+        <strong>Bağlantı & Ajan Ayarları</strong>
+        <button id="closeSettingsBtn" class="icon-btn sm" type="button">✕</button>
+      </div>
+      <label class="field-label" for="ollamaUrlInput">Ollama Sunucu Adresi</label>
+      <input id="ollamaUrlInput" class="text-input" type="text" value="http://127.0.0.1:11434" placeholder="http://127.0.0.1:11434">
+      <label class="field-label" for="maxStepsInput">Otonom Maksimum Adım</label>
+      <input id="maxStepsInput" class="text-input" type="number" min="1" max="20" value="8">
+      <div class="drawer-foot">
+        <button id="saveSettingsBtn" class="primary-btn sm" type="button">Kaydet & Yenile</button>
+      </div>
+    </section>
+
+    <section id="autoNextDrawer" class="drawer" hidden>
+      <div class="drawer-head">
+        <strong>⏳ Süresi Dolunca Bas (Auto-Next)</strong>
+        <button id="closeAutoNextBtn" class="icon-btn sm" type="button">✕</button>
+      </div>
+      <label class="field-label" for="autoNextKeywords">Hedef Buton Metinleri (virgülle)</label>
+      <input id="autoNextKeywords" class="text-input" type="text" value="Next, İleri, Devam, Continue, Sonraki, Submit">
+      <label class="check-row">
+        <input id="autoNextLoopCheck" type="checkbox">
+        <span>Sonraki sayfalarda da otomatik devam et</span>
+      </label>
+      <div class="drawer-foot row-between">
+        <span id="autoNextStatus" class="status-note">Hazır</span>
+        <button id="autoNextStartBtn" class="primary-btn sm" type="button">Başlat</button>
+      </div>
+    </section>
+
+    <main id="chatStream" class="chat-stream" aria-live="polite">
+      <div id="emptyState" class="empty-state">
+        <div class="empty-title">CEO Asistan</div>
+        <div id="activeTabTitle" class="empty-sub">Aktif sekme bekleniyor…</div>
+        <div class="suggestion-list">
+          <button class="suggest-btn" data-prompt="Bu sayfayı kısaca özetle ve önemli noktaları maddeler halinde çıkar." type="button">📄 Sayfayı özetle</button>
+          <button class="suggest-btn" data-prompt="Ekrandaki formu veya soruları incele, mantıklı yanıtları seç ve ilgili alanları doldur." data-mode="confirm" type="button">✅ Soruları / formu doldur (Onaylı)</button>
+          <button class="suggest-btn" data-prompt="Ekrandaki Next veya İleri butonunu bul, süresi dolup aktifleştiği anda bas." data-mode="agent" type="button">⏳ Next aktif olunca bas</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="composer">
+      <div id="noticeBar" class="notice-bar" hidden></div>
+
+      <div class="composer-box">
+        <div id="slashMenu" class="slash-menu" role="listbox" aria-label="Hazır komutlar" hidden></div>
+        <textarea id="promptInput" class="prompt-input" rows="2" placeholder="Sorunu veya isteğini yaz, / ile komut seç…"></textarea>
+
+        <div class="provider-row">
+          <div class="provider-switch" role="group" aria-label="Model Sağlayıcı">
+            <button id="provAgyBtn" class="prov-btn active" data-provider="agy" type="button" title="Antigravity CLI modelleri">☁️ AGY</button>
+            <button id="provOllamaBtn" class="prov-btn" data-provider="ollama" type="button" title="Yerel Ollama modelleri (Kota harcamaz)">🦙 Ollama</button>
+          </div>
+
+          <select id="modelSelect" class="model-select" aria-label="Model Seçimi"></select>
+          <button id="refreshCatalogBtn" class="icon-btn sm" type="button" title="Modelleri yenile">↻</button>
+
+          <button id="stopBtn" class="send-btn stop" type="button" title="Durdur" hidden>■</button>
+          <button id="sendBtn" class="send-btn" type="button" title="Gönder">↑</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>
