@@ -135,6 +135,28 @@ export async function executePageAction(action = {}) {
     return { ok: true, message: `Sayfa kaydırıldı (${dir}).` };
   }
 
+  if (type === "press_key" && !action.id && !action.textMatch) {
+    const key = String(action.key || "Enter");
+    const active = document.activeElement || document.body;
+    const keyCode = key === "Enter" ? 13 : (key === "Escape" ? 27 : (key === "Tab" ? 9 : 0));
+    const kOpts = { key, code: key, keyCode, which: keyCode, bubbles: true, cancelable: true };
+    active.dispatchEvent(new KeyboardEvent("keydown", kOpts));
+    active.dispatchEvent(new KeyboardEvent("keypress", kOpts));
+    active.dispatchEvent(new KeyboardEvent("keyup", kOpts));
+    if (key === "Enter" && active.form) {
+      if (typeof active.form.requestSubmit === "function") {
+        try {
+          active.form.requestSubmit();
+        } catch {
+          active.form.submit();
+        }
+      } else if (typeof active.form.submit === "function") {
+        active.form.submit();
+      }
+    }
+    return { ok: true, message: `"${key}" tuşu aktif odağa gönderildi.` };
+  }
+
   const el = findElement(action);
   if (!el) {
     return {
@@ -186,7 +208,48 @@ export async function executePageAction(action = {}) {
     const textVal = String(action.text ?? "");
     const finalVal = action.clear === false ? `${el.value || ""}${textVal}` : textVal;
     setNativeValue(el, finalVal);
+    if (action.submit === true) {
+      await sleep(80);
+      const enterOpts = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+      el.dispatchEvent(new KeyboardEvent("keydown", enterOpts));
+      el.dispatchEvent(new KeyboardEvent("keypress", enterOpts));
+      el.dispatchEvent(new KeyboardEvent("keyup", enterOpts));
+      if (el.form) {
+        if (typeof el.form.requestSubmit === "function") {
+          try {
+            el.form.requestSubmit();
+          } catch {
+            el.form.submit();
+          }
+        } else if (typeof el.form.submit === "function") {
+          el.form.submit();
+        }
+      }
+      return { ok: true, message: `"${textVal.slice(0, 40)}" yazıldı ve gönderildi.` };
+    }
     return { ok: true, message: `"${textVal.slice(0, 40)}" yazıldı.` };
+  }
+
+  if (type === "press_key") {
+    const key = String(action.key || "Enter");
+    if (typeof el.focus === "function") el.focus({ preventScroll: true });
+    const keyCode = key === "Enter" ? 13 : (key === "Escape" ? 27 : (key === "Tab" ? 9 : 0));
+    const kOpts = { key, code: key, keyCode, which: keyCode, bubbles: true, cancelable: true };
+    el.dispatchEvent(new KeyboardEvent("keydown", kOpts));
+    el.dispatchEvent(new KeyboardEvent("keypress", kOpts));
+    el.dispatchEvent(new KeyboardEvent("keyup", kOpts));
+    if (key === "Enter" && el.form) {
+      if (typeof el.form.requestSubmit === "function") {
+        try {
+          el.form.requestSubmit();
+        } catch {
+          el.form.submit();
+        }
+      } else if (typeof el.form.submit === "function") {
+        el.form.submit();
+      }
+    }
+    return { ok: true, message: `"${key}" tuşu gönderildi.` };
   }
 
   if (type === "select") {

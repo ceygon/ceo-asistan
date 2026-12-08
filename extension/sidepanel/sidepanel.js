@@ -23,7 +23,7 @@ const state = {
   agyModel: "gemini-4-hydrogen-low",
   ollamaModel: "",
   ollamaUrl: DEFAULT_OLLAMA_URL,
-  maxSteps: 8,
+  maxSteps: 12,
   theme: "dark",
   showBadges: false,
   running: false,
@@ -179,7 +179,7 @@ async function loadPrefs() {
       els.ollamaUrlInput.value = p.ollamaUrl;
     }
     if (p.maxSteps) {
-      state.maxSteps = Math.max(1, Math.min(20, Number(p.maxSteps) || 8));
+      state.maxSteps = Math.max(1, Math.min(25, Number(p.maxSteps) || 12));
       els.maxStepsInput.value = String(state.maxSteps);
     }
     if (p.theme) applyTheme(p.theme);
@@ -457,7 +457,7 @@ async function scanActiveTab(showBadges = state.showBadges) {
     results = await chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
       func: extractPageMap,
-      args: [{ showBadges, maxElements: 220, maxTextChars: 14000 }]
+      args: [{ showBadges, maxElements: 280, maxTextChars: 14000 }]
     });
   } catch (err) {
     const rawMsg = String(err?.message || err || "");
@@ -564,8 +564,12 @@ function describeAction(act) {
   const txt = act.text ? `"${String(act.text).slice(0, 30)}"` : "";
   const val = act.value ? `"${String(act.value).slice(0, 30)}"` : "";
   const match = act.textMatch ? `"${String(act.textMatch).slice(0, 30)}"` : "";
+  if (t === "navigate") return `Siteye git: ${act.url}`;
+  if (t === "open_tab") return `Yeni sekmede aç: ${act.url}`;
+  if (t === "go_back") return "Geri git";
   if (t === "click") return `Tıkla ${target} ${match}`.trim();
-  if (t === "type") return `Yaz ${target}: ${txt}`;
+  if (t === "type") return `Yaz${act.submit ? " & Ara" : ""} ${target}: ${txt}`;
+  if (t === "press_key") return `Tuşa bas (${act.key || "Enter"}) ${target}`.trim();
   if (t === "select") return `Seç ${target}: ${val || match}`;
   if (t === "check") return `${act.checked === false ? "Kaldır" : "İşaretle"} ${target} ${match}`.trim();
   if (t === "wait_until_enabled") return `Aktif olana kadar bekle & bas (${target || match || "Next"})`;
@@ -573,6 +577,39 @@ function describeAction(act) {
   if (t === "scroll") return `Kaydır (${act.direction || "down"})`;
   if (t === "highlight") return `Vurgula ${target}`;
   return t;
+}
+
+async function waitForTabComplete(tabId, timeoutMs = 15000) {
+  const started = Date.now();
+  await new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      chrome.tabs.onUpdated.removeListener(onUpd);
+      clearInterval(poller);
+      clearTimeout(timer);
+      resolve();
+    };
+    const onUpd = (updatedId, info) => {
+      if (updatedId === tabId && info.status === "complete") {
+        finish();
+      }
+    };
+    chrome.tabs.onUpdated.addListener(onUpd);
+    const poller = setInterval(async () => {
+      try {
+        const t = await chrome.tabs.get(tabId);
+        if (t?.status === "complete" && Date.now() - started > 300) {
+          finish();
+        }
+      } catch {
+        finish();
+      }
+    }, 350);
+    const timer = setTimeout(finish, timeoutMs);
+  });
+  await new Promise((r) => setTimeout(r, 500));
 }
 
 async function waitUntilButtonEnabled(tabId, action, statusCb) {
@@ -606,10 +643,11 @@ async function waitUntilButtonEnabled(tabId, action, statusCb) {
 }
 
 async function executeActionList(tabId, actions, itemRows, statusSummaryCb) {
+  let currentTabId = tabId;
   if (state.showBadges) {
     try {
       await chrome.scripting.executeScript({
-        target: { tabId, allFrames: true },
+        target: { tabId: currentTabId, allFrames: true },
         func: clearCopilotOverlays
       });
     } catch {
@@ -630,18 +668,50 @@ async function executeActionList(tabId, actions, itemRows, statusSummaryCb) {
     }
 
     let outcome;
-    if (act.type === "wait_until_enabled") {
-      outcome = await waitUntilButtonEnabled(tabId, act, (txt) => {
+    if (act.type === "navigate") {
+      statusSummaryCb?.(`Açılıyor: ${act.url}`);
+      await chrome.tabs.update(currentTabId, { url: act.url });
+      await waitForTabComplete(currentTabId);
+      outcome = { ok: true, message: `Sayfa yüklendi: ${act.url}` };
+    } else if (act.type === "open_tab") {
+      statusSummaryCb?.(`Yeni sekme: ${act.url}`);
+      const created = await chrome.tabs.create({ url: act.url, active: true });
+      if (created?.id) {
+        currentTabId = created.id;
+        await waitForTabComplete(currentTabId);
+      }
+      outcome = { ok: true, message: `Yeni sekme açıldı: ${act.url}` };
+    } else if (act.type === "go_back") {
+      statusSummaryCb?.("Önceki sayfaya dönülüyor…");
+      await chrome.tabs.goBack(currentTabId);
+      await waitForTabComplete(currentTabId);
+      outcome = { ok: true, message: "Önceki sayfaya dönüldü." };
+    } else if (act.type === "wait_until_enabled") {
+      outcome = await waitUntilButtonEnabled(currentTabId, act, (txt) => {
         if (row) row.detailEl.textContent = txt;
         statusSummaryCb?.(txt);
       });
     } else {
       const execRes = await chrome.scripting.executeScript({
-        target: { tabId },
+        target: { tabId: currentTabId },
         func: executePageAction,
         args: [act]
       });
       outcome = execRes?.[0]?.result || { ok: false, message: "Eylem sonucu alınamadı." };
+
+      if (
+        outcome.ok &&
+        (act.type === "click" || (act.type === "type" && act.submit) || (act.type === "press_key" && (act.key || "Enter") === "Enter"))
+      ) {
+        await new Promise((r) => setTimeout(r, 350));
+        const activeNow = await getActiveTab();
+        if (activeNow?.id) {
+          if (activeNow.id !== currentTabId || activeNow.status === "loading") {
+            currentTabId = activeNow.id;
+            await waitForTabComplete(currentTabId);
+          }
+        }
+      }
     }
 
     if (row) {
@@ -984,7 +1054,7 @@ function wireEvents() {
   });
   els.saveSettingsBtn.addEventListener("click", () => {
     state.ollamaUrl = els.ollamaUrlInput.value.trim() || DEFAULT_OLLAMA_URL;
-    state.maxSteps = Math.max(1, Math.min(20, Number(els.maxStepsInput.value) || 8));
+    state.maxSteps = Math.max(1, Math.min(25, Number(els.maxStepsInput.value) || 12));
     savePrefs();
     requestCatalog();
     els.settingsDrawer.hidden = true;

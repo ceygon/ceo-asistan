@@ -24,8 +24,8 @@ Ekstra API anahtarı, token veya ek ayar gerekmez:
 ## ✨ Öne Çıkan Özellikler
 
 - **2 Akıllı Mod (Sıfır Mod Değiştirme Eforu):**
-  - **✋ Onaylı:** Normal soru sorduğunda doğrudan yanıt verir; *"formu doldur / Next'e bas"* gibi eylem istediğinde adımları kartta gösterir, **`▶ Uygula`** dedikten sonra uygular.
-  - **⚡ Otonom:** Çok adımlı form doldurma, radio/checkbox işaretleme, klasik `<select>` + özel açılır menü (`combobox`) seçme ve sayfa geçişlerini kendisi yürütür. Parola, ödeme veya CAPTCHA görünce otomatik durup onay ister.
+  - **✋ Onaylı:** Normal soru sorduğunda doğrudan yanıt verir; *"formu doldur / Next'e bas / Sözcü'ye git"* gibi eylem istediğinde adımları kartta gösterir, **`▶ Uygula`** dedikten sonra uygular.
+  - **⚡ Otonom:** Siteye gitme (`navigate`, `open_tab`, `go_back`), arama yapıp Enter'a basma (`type` + `submit`), ürün sepete ekleme, çok adımlı form doldurma, radio/checkbox işaretleme ve klasik/özel menü seçmeyi adım adım kendi yürütür. Parola, gerçek ödeme veya CAPTCHA görünce otomatik durup onay ister.
 - **⏳ Auto-Next (0 Kota):** AI kullanmadan *"Next, İleri, Devam, Continue"* gibi geri sayımlı/kilitli butonları 500ms'de bir izler, aktifleştiği saniye basar.
 - **⚡ Slash Komutları (`/`):** Mesaj kutusuna `/` yazınca `/ozet`, `/cevir`, `/form`, `/hata`, `/yanit` kısayolları açılır.
 - **📋 Kopyala & ↳ Kutuya Yaz:** Her yanıtın altında tek tıkla kopyalama ve sayfadaki aktif metin kutusuna doğrudan yazma düğmesi vardır.

@@ -17,7 +17,7 @@ export function clearCopilotOverlays() {
 
 export function extractPageMap(options = {}) {
   const showBadges = Boolean(options?.showBadges);
-  const maxElements = Number(options?.maxElements) || 220;
+  const maxElements = Number(options?.maxElements) || 280;
   const maxTextChars = Number(options?.maxTextChars) || 14000;
 
   const isFrame = typeof window !== "undefined" && window.top && window !== window.top;
@@ -215,16 +215,16 @@ export function extractPageMap(options = {}) {
   const vw = window.innerWidth || 1280;
   const vh = window.innerHeight || 800;
 
-  let nextId = 1;
+  // İki kademeli önceliklendirme: form kontrolleri/butonlar ve görünür alandaki linkler önce,
+  // sayfa dışındaki ikincil linkler sonra alınır (Amazon/haber portallarında arama kutusu kaybolmasın).
+  const tier1 = [];
+  const tier2 = [];
   for (const el of rawCandidates) {
-    if (elements.length >= maxElements) break;
     if (el.closest("#agy-copilot-badge-layer, #agy-copilot-highlight-layer")) continue;
-
     const tag = String(el.tagName || "").toLowerCase();
     const type = String(el.getAttribute("type") || "").toLowerCase();
     if (tag === "input" && type === "hidden") continue;
 
-    // Özel stilli radio/checkbox'larda input görünmez olup parent <label> görünür olabilir
     let visualEl = el;
     if (isHiddenElement(el) || !hasVisibleBox(el)) {
       if (tag === "input" && (type === "radio" || type === "checkbox")) {
@@ -238,6 +238,21 @@ export function extractPageMap(options = {}) {
 
     const rect = visualEl.getBoundingClientRect();
     const inViewport = rect.bottom >= 0 && rect.right >= 0 && rect.top <= vh && rect.left <= vw;
+    if (tag === "a" && !inViewport) {
+      const linkLabel = cleanStr(el.innerText || el.textContent || el.getAttribute("aria-label"));
+      if (linkLabel.length < 2) continue;
+      tier2.push({ el, visualEl, rect, inViewport });
+    } else {
+      tier1.push({ el, visualEl, rect, inViewport });
+    }
+  }
+
+  let nextId = 1;
+  for (const entry of [...tier1, ...tier2]) {
+    if (elements.length >= maxElements) break;
+    const { el, rect, inViewport } = entry;
+    const tag = String(el.tagName || "").toLowerCase();
+    const type = String(el.getAttribute("type") || "").toLowerCase();
     const id = nextId;
     nextId += 1;
 

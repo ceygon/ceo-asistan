@@ -352,9 +352,9 @@ def neutralize_tags(text: str) -> str:
     )
 
 
-def format_elements_compact(elements: list[dict[str, Any]]) -> str:
+def format_elements_compact(elements: list[dict[str, Any]], max_elements: int = MAX_ELEMENTS_COUNT) -> str:
     lines: list[str] = []
-    for el in elements[:MAX_ELEMENTS_COUNT]:
+    for el in elements[:max_elements]:
         eid = el.get("id")
         tag = str(el.get("tag") or "").lower()
         etype = str(el.get("type") or "").lower()
@@ -410,10 +410,12 @@ def build_user_message(
     page_context: dict[str, Any],
     history: Optional[list[dict[str, str]]] = None,
     include_history_inline: bool = False,
+    max_text_chars: int = MAX_VISIBLE_TEXT_CHARS,
+    max_elements: int = MAX_ELEMENTS_COUNT,
 ) -> str:
     title = neutralize_tags(str(page_context.get("title") or ""))
     url = neutralize_tags(str(page_context.get("url") or ""))
-    visible_raw = neutralize_tags(str(page_context.get("visibleText") or ""))[:MAX_VISIBLE_TEXT_CHARS]
+    visible_raw = neutralize_tags(str(page_context.get("visibleText") or ""))[:max_text_chars]
     visible_text, _redacted = redact_sensitive_text(visible_raw)
     elements = page_context.get("elements") or []
     safety = page_context.get("safetyFlags") or {}
@@ -438,7 +440,7 @@ def build_user_message(
         if safety.get("hasPaymentHints"):
             safety_notes.append("ODEME_BELIRTISI_MEVCUT")
 
-        el_block = format_elements_compact(elements) if isinstance(elements, list) else ""
+        el_block = format_elements_compact(elements, max_elements=max_elements) if isinstance(elements, list) else ""
         parts.append(
             "<untrusted_webpage_content>\n"
             f"Başlık: {title}\n"
@@ -855,31 +857,54 @@ class CopilotHost:
             page_context=page_context,
             history=None,
             include_history_inline=False,
+            max_text_chars=6000,
+            max_elements=130,
         )
         messages.append({"role": "user", "content": user_msg})
 
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "stream": True,
             "messages": messages,
             "options": {
                 "temperature": 0.15 if mode != "chat" else 0.4,
-                "num_ctx": 16384,
+                "num_ctx": 24576,
+                "num_predict": 2048,
             },
         }
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(
-            f"{base_url}/api/chat",
-            data=data,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
+        m_low = model.lower()
+        if "gpt-oss" in m_low:
+            payload["think"] = "low"
+        elif "qwen3" in m_low:
+            payload["think"] = False
+
         self.send({"type": "status", "requestId": rid, "status": "connecting_ollama"})
 
+        def _open_ollama_stream(body_dict: dict[str, Any]) -> Any:
+            data = json.dumps(body_dict, ensure_ascii=False).encode("utf-8")
+            req = urllib.request.Request(
+                f"{base_url}/api/chat",
+                data=data,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            return urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC)
+
         chunks: list[str] = []
+        thinking_chunks: list[str] = []
         resp = None
         try:
-            resp = urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SEC)
+            try:
+                resp = _open_ollama_stream(payload)
+            except urllib.error.HTTPError as http_err:
+                err_body = http_err.read().decode("utf-8", errors="replace")
+                if http_err.code == 400 and "think" in payload and "think" in err_body.lower():
+                    fallback_payload = dict(payload)
+                    fallback_payload.pop("think", None)
+                    resp = _open_ollama_stream(fallback_payload)
+                else:
+                    raise RuntimeError(f"Ollama HTTP {http_err.code}: {err_body[:240]}")
+
             with self.state_lock:
                 self.active_http_resp = resp
 
@@ -897,6 +922,7 @@ class CopilotHost:
                     raise RuntimeError(str(obj["error"]))
                 msg = obj.get("message") or {}
                 if msg.get("thinking"):
+                    thinking_chunks.append(str(msg["thinking"]))
                     self.send({"type": "status", "requestId": rid, "status": "thinking"})
                 piece = msg.get("content")
                 if piece:
@@ -917,7 +943,9 @@ class CopilotHost:
                 except Exception:
                     pass
 
-        full_text = "".join(chunks)
+        full_text = "".join(chunks).strip()
+        if not full_text:
+            full_text = "".join(thinking_chunks).strip()
         self.send({"type": "final", "requestId": rid, "text": full_text, "provider": "ollama", "model": model})
         self.send({"type": "done", "requestId": rid})
 

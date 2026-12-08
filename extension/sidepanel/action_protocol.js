@@ -1,6 +1,10 @@
 export const ALLOWED_ACTION_TYPES = new Set([
+  "navigate",
+  "open_tab",
+  "go_back",
   "click",
   "type",
+  "press_key",
   "select",
   "check",
   "wait_until_enabled",
@@ -8,6 +12,27 @@ export const ALLOWED_ACTION_TYPES = new Set([
   "scroll",
   "highlight"
 ]);
+
+export function normalizeNavUrl(rawUrl) {
+  let s = String(rawUrl || "").trim();
+  if (!s) return null;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) {
+    if (/^[\w.-]+\.[a-zA-Z]{2,}(?:[/?#].*)?$/.test(s)) {
+      s = `https://${s}`;
+    } else {
+      return null;
+    }
+  }
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
 
 function extractBalancedJson(text) {
   const src = String(text || "");
@@ -99,6 +124,12 @@ export function parseCopilotResponse(rawText) {
     if (!act || typeof act !== "object") continue;
     const type = String(act.type || "").toLowerCase().trim();
     if (!ALLOWED_ACTION_TYPES.has(type)) continue;
+    if (type === "navigate" || type === "open_tab") {
+      const safeUrl = normalizeNavUrl(act.url);
+      if (!safeUrl) continue;
+      validActions.push({ ...act, type, url: safeUrl });
+      continue;
+    }
     validActions.push({ ...act, type });
   }
 
@@ -112,7 +143,7 @@ export function parseCopilotResponse(rawText) {
   };
 }
 
-const SENSITIVE_ACTION_PATTERN = /\b(delete account|hesabı sil|kalıcı sil|satın al|purchase|place order|ödeme yap|pay now|checkout|transfer)\b/i;
+const SENSITIVE_ACTION_PATTERN = /(?:^|[^a-z0-9çğıöşü])(delete account|hesabı sil|kalıcı sil|satın al|purchase|place order|siparişi tamamla|ödeme yap|pay now|checkout|transfer)(?:$|[^a-z0-9çğıöşü])/i;
 
 export function assessActionSafety(actions = [], elements = [], safetyFlags = {}) {
   const reasons = [];

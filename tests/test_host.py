@@ -203,6 +203,45 @@ class CopilotHostTests(unittest.TestCase):
         self.assertIn("[KART-GİZLENDİ]", cleaned)
         self.assertIn("1234567890", cleaned)
 
+    def test_navigate_both_providers(self) -> None:
+        amazon_ctx = {
+            "title": "Amazon.com.tr",
+            "url": "https://www.amazon.com.tr/",
+            "visibleText": "Amazon.com.tr ana sayfa. Çok satanlar, fırsatlar.",
+            "elements": [
+                {"id": 1, "tag": "input", "type": "text", "label": "Amazon.com.tr Ara", "placeholder": "Ara Amazon.com.tr"},
+                {"id": 2, "tag": "input", "type": "submit", "value": "Git"},
+            ],
+            "safetyFlags": {"hasCaptcha": False, "hasPasswordField": False, "hasPaymentHints": False},
+        }
+        prompt = "sozcu gazetesi web sayfasına git teknoloji haberlerine tıkla"
+        for provider, model in (("agy", "gemini-4-hydrogen-low"), ("ollama", "gpt-oss:20b")):
+            frames = call_host(
+                [
+                    {
+                        "type": "run",
+                        "requestId": f"nav-{provider}",
+                        "provider": provider,
+                        "model": model,
+                        "mode": "agent",
+                        "prompt": prompt,
+                        "pageContext": amazon_ctx,
+                        "history": [],
+                    }
+                ],
+                timeout=90,
+            )
+            errors = [f for f in frames if f.get("type") == "error"]
+            self.assertEqual(errors, [], f"{provider} error: {errors!r}")
+            final = next((f for f in frames if f.get("type") == "final"), None)
+            self.assertIsNotNone(final, f"{provider} missing final: {frames!r}")
+            self.assertTrue(final["text"].strip(), f"{provider} returned empty text!")
+            parsed = extract_json_from_text(final["text"])
+            actions = parsed.get("actions") or []
+            nav = next((a for a in actions if a.get("type") in ("navigate", "open_tab")), None)
+            self.assertIsNotNone(nav, f"{provider} did not emit navigate action: {parsed!r}")
+            self.assertIn("sozcu", str(nav.get("url") or "").lower())
+
 
 if __name__ == "__main__":
     unittest.main()

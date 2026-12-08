@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCopilotResponse, assessActionSafety } from "../extension/sidepanel/action_protocol.js";
+import { parseCopilotResponse, assessActionSafety, normalizeNavUrl } from "../extension/sidepanel/action_protocol.js";
 
 test("parseCopilotResponse parses raw JSON action plan", () => {
   const raw = JSON.stringify({
@@ -61,4 +61,42 @@ test("assessActionSafety flags password fields, sensitive buttons, and captcha",
   const safety = assessActionSafety(actions, elements, { hasCaptcha: true });
   assert.equal(safety.requiresManualApproval, true);
   assert.equal(safety.reasons.length, 3);
+});
+
+test("parseCopilotResponse supports navigate/open_tab/go_back/press_key and rejects unsafe URLs", () => {
+  assert.equal(normalizeNavUrl("sozcu.com.tr"), "https://sozcu.com.tr/");
+  assert.equal(normalizeNavUrl("javascript:alert(1)"), null);
+  const raw = JSON.stringify({
+    reply: "Sözcü açılıyor.",
+    done: false,
+    actions: [
+      { type: "navigate", url: "sozcu.com.tr" },
+      { type: "open_tab", url: "javascript:alert(1)" },
+      { type: "press_key", id: 5, key: "Enter" },
+      { type: "go_back" }
+    ]
+  });
+  const res = parseCopilotResponse(raw);
+  assert.equal(res.ok, true);
+  assert.equal(res.actions.length, 3);
+  assert.equal(res.actions[0].type, "navigate");
+  assert.equal(res.actions[0].url, "https://sozcu.com.tr/");
+  assert.equal(res.actions[1].type, "press_key");
+  assert.equal(res.actions[2].type, "go_back");
+});
+
+test("assessActionSafety allows Add to Cart but blocks Checkout/Pay", () => {
+  const safeCart = assessActionSafety(
+    [{ type: "click", id: 10, textMatch: "Sepete Ekle" }],
+    [{ id: 10, tag: "button", label: "Sepete Ekle" }],
+    { hasCaptcha: false, hasPasswordField: false, hasPaymentHints: false }
+  );
+  assert.equal(safeCart.requiresManualApproval, false);
+
+  const unsafePay = assessActionSafety(
+    [{ type: "click", id: 11, textMatch: "Ödeme Yap" }],
+    [{ id: 11, tag: "button", label: "Ödeme Yap" }],
+    { hasCaptcha: false, hasPasswordField: false, hasPaymentHints: true }
+  );
+  assert.equal(unsafePay.requiresManualApproval, true);
 });

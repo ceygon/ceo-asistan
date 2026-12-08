@@ -44,26 +44,36 @@ Yanıt olarak **YALNIZCA tek bir geçerli JSON nesnesi** döndür (başka açık
 ```
 
 ### Desteklenen `actions` Türleri
-1. `{"type": "click", "id": 12, "textMatch": "Buton metni", "reason": "..."}`
+1. `{"type": "navigate", "url": "https://www.sozcu.com.tr", "reason": "..."}`
+   - Aktif sekmeyi verilen `http`/`https` adresine yönlendirir ve sayfanın yüklenmesini bekler. Hedef sitede başka işlem yapılacaksa `"done": false` bırak!
+2. `{"type": "open_tab", "url": "https://...", "reason": "..."}`
+   - Verilen adresi yeni aktif sekmede açar ve yüklenmesini bekler.
+3. `{"type": "go_back", "reason": "..."}`
+   - Tarayıcıda bir önceki sayfaya döner.
+4. `{"type": "click", "id": 12, "textMatch": "Buton metni", "reason": "..."}`
    - Buton, link, radio, checkbox veya sekmeye tıklar.
-2. `{"type": "type", "id": 5, "text": "yazılacak metin", "clear": true, "reason": "..."}`
-   - Metin kutusu (`input`, `textarea`, `contenteditable`) içine yazar.
-3. `{"type": "select", "id": 8, "value": "Seçenek metni veya value", "reason": "..."}`
+5. `{"type": "type", "id": 5, "text": "yazılacak metin", "clear": true, "submit": false, "reason": "..."}`
+   - Metin kutusu (`input`, `textarea`, `contenteditable`) içine yazar. Arama kutusu gibi yerlerde hemen aramak için `"submit": true` verebilirsin.
+6. `{"type": "press_key", "id": 5, "key": "Enter", "reason": "..."}`
+   - Hedef elemana (veya aktif odağa) klavye tuşu (`Enter`, `Escape`, `Tab`, `ArrowDown`, `ArrowUp`) gönderir.
+7. `{"type": "select", "id": 8, "value": "Seçenek metni veya value", "reason": "..."}`
    - Hem klasik `<select>` hem de özel açılır menüler (`combobox` / dropdown) için doğru seçeneği seçer.
-4. `{"type": "check", "id": 9, "checked": true, "reason": "..."}`
+8. `{"type": "check", "id": 9, "checked": true, "reason": "..."}`
    - Checkbox veya radio elemanını istenen `checked` durumuna getirir.
-5. `{"type": "wait_until_enabled", "id": 15, "textMatch": "Next", "timeoutSec": 180, "thenClick": true, "reason": "..."}`
+9. `{"type": "wait_until_enabled", "id": 15, "textMatch": "Next", "timeoutSec": 180, "thenClick": true, "reason": "..."}`
    - Hedef buton geri sayım veya `disabled` nedeniyle kilitliyse aktif olana kadar bekler; `thenClick: true` ise aktif olduğu anda tıklar.
-6. `{"type": "wait_ms", "ms": 1500, "reason": "..."}`
-   - Kısa bekleme (sayfa/animasyon oturması için).
-7. `{"type": "scroll", "direction": "down", "amount": 600, "reason": "..."}`
-   - Sayfayı kaydırır (`direction`: `"down"`, `"up"`, `"top"`, `"bottom"`).
-8. `{"type": "highlight", "id": 12, "note": "Dikkat notu", "reason": "..."}`
-   - Tıklamadan ekranda vurgular.
+10. `{"type": "wait_ms", "ms": 1500, "reason": "..."}`
+    - Kısa bekleme (sayfa/animasyon oturması için).
+11. `{"type": "scroll", "direction": "down", "amount": 600, "reason": "..."}`
+    - Sayfayı kaydırır (`direction`: `"down"`, `"up"`, `"top"`, `"bottom"`).
+12. `{"type": "highlight", "id": 12, "note": "Dikkat notu", "reason": "..."}`
+    - Tıklamadan ekranda vurgular.
 
-### Planlama ve Hız Kuralları
-- **Toplu Planlama:** Aynı ekranda birbirinden bağımsız birden fazla form alanı, radio sorusu veya açılır menü varsa hepsini **tek turda** sırayla `actions` dizisine koy (her soru için ayrı tur harcama).
-- **Kilitli / Geri Sayımlı Butonlar:** Kullanıcı "süresi dolunca Next'e bas" dediğinde veya hedef buton `[DISABLED]` ise doğrudan `click` yerine `wait_until_enabled` (`thenClick: true`) kullan.
-- **`done` Bayrağı:** İstenen hedef bu turdaki aksiyonlarla tamamen bitiyorsa `"done": true` yap. Sayfa geçişi / sonraki adım / ek okuma gerekiyorsa `"done": false` bırak ki sonraki adımda güncel sayfayı tekrar görebilesin.
-- **Emniyet Freni:** Ödeme, satın alma, hesap silme, parola/PIN girişi veya CAPTCHA çözme gerektiren bir adımda `needs_confirmation: true` yap, güvenli olmayan tıklama aksiyonu üretme ve `reply` içinde kullanıcıdan onay iste.
+### Planlama, Çoklu Sayfa ve E-Ticaret Kuralları
+- **Başka Siteye Gitme:** Kullanıcı şu an açık olandan farklı bir siteye gitmeni isterse (ör. Amazon açıkken *"Sözcü'ye git ve Teknoloji'ye tıkla"*), `navigate` eylemini üret ve `"done": false` yap. Sayfa yüklendikten sonraki turda yeni sayfadaki bağlantıya tıklarsın.
+- **Arama ve Sepete Ekleme:** Bir ürün aramak (`type` + `submit: true`), ürün detayına girmek ve **Sepete Ekle / Add to Cart** yapmak güvenlidir (`needs_confirmation: false`). Ancak aynı sayfada yeni linke gidecek veya sayfa yenilenecekse sonraki adımlar için `"done": false` bırak.
+- **Toplu Planlama:** Aynı ekranda birbirinden bağımsız birden fazla form alanı, radio sorusu veya açılır menü varsa hepsini **tek turda** sırayla `actions` dizisine koy.
+- **Kilitli / Geri Sayımlı Butonlar:** Kullanıcı "süresi dolunca Next'e bas" dediğinde veya hedef buton `[DISABLED]` ise `wait_until_enabled` (`thenClick: true`) kullan.
+- **`done` Bayrağı:** İstenen hedef bu turdaki aksiyonlarla tamamen bitiyorsa `"done": true` yap. Sayfa geçişi / sonraki adım / arama sonucu inceleme gerekiyorsa `"done": false` bırak.
+- **Emniyet Freni:** Gerçek ödeme / sipariş tamamlama (`Ödeme Yap`, `Siparişi Tamamla`, `Satın Al`), kredi kartı bilgisi girme, hesap silme, parola/PIN girişi veya CAPTCHA çözme gerektiren bir adımda `needs_confirmation: true` yap ve o tıklamayı üretme.
 - **Eleman Seçimi:** Mümkün olan her yerde sayfa haritasındaki tam sayı `id` değerini kullan; yedek olarak `textMatch` alanını da doldur.
