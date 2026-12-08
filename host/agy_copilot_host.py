@@ -120,8 +120,18 @@ def resolve_agy_bin(
     found = shutil.which("agy.exe") or shutil.which("agy")
     if found and not found.lower().endswith(WINDOWS_UNSAFE_SUFFIXES):
         return found
-    if Path(WIN_DEFAULT_AGY_BIN).is_file():
-        return WIN_DEFAULT_AGY_BIN
+    local_app = str(env_map.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    win_candidates = [
+        Path(WIN_DEFAULT_AGY_BIN),
+        Path.home() / ".antigravity" / "bin" / "agy.exe",
+        Path.home() / ".local" / "bin" / "agy.exe",
+        Path(local_app) / "Programs" / "Antigravity" / "bin" / "agy.exe",
+        Path(local_app) / "Programs" / "Antigravity" / "agy.exe",
+        Path(local_app) / "Antigravity" / "bin" / "agy.exe",
+    ]
+    for cand in win_candidates:
+        if cand.is_file():
+            return str(cand)
     return found or "agy.exe"
 
 
@@ -133,9 +143,9 @@ def agy_bin_problem(agy_bin: str, is_windows: bool = IS_WINDOWS) -> Optional[str
     if low.endswith(WINDOWS_UNSAFE_SUFFIXES):
         return f"Güvenlik gereği script başlatıcı kullanılamaz ({agy_bin}). Yalnız agy.exe desteklenir."
     if not low.endswith(".exe"):
-        return f"agy.exe bulunamadı ({agy_bin})."
+        return "Antigravity CLI (agy.exe) bulunamadı. Antigravity IDE yanında agy CLI kurulu olmalıdır."
     if not (Path(agy_bin).is_file() or shutil.which(agy_bin)):
-        return f"agy.exe diskte bulunamadı ({agy_bin})."
+        return "Antigravity CLI (agy.exe) bulunamadı. Antigravity IDE yanında agy CLI kurulu olmalıdır."
     return None
 
 
@@ -234,9 +244,20 @@ def fetch_agy_models(agy_bin: str) -> dict[str, Any]:
             **({"creationflags": WIN_CREATE_NO_WINDOW} if IS_WINDOWS else {}),
         )
         models = parse_agy_models_output(out.stdout or "")
-        if not models and (out.stderr or "").strip():
-            return {"ok": False, "models": [], "error": out.stderr.strip()[:300]}
-        return {"ok": True, "models": models, "error": None if models else "Model listesi boş."}
+        if not models:
+            err_hint = (out.stderr or "").strip()[:240]
+            if err_hint:
+                return {
+                    "ok": False,
+                    "models": [],
+                    "error": f"AGY oturumu açık değil veya model listesi alınamadı ({err_hint}). Terminalde 'agy' çalıştırıp giriş yapın, ardından ↻ Yenile'ye basın.",
+                }
+            return {
+                "ok": False,
+                "models": [],
+                "error": "AGY oturumu açık değil veya model listesi boş. Terminalde 'agy' çalıştırıp giriş yapın, ardından ↻ Yenile'ye basın.",
+            }
+        return {"ok": True, "models": models, "error": None}
     except Exception as exc:
         return {"ok": False, "models": [], "error": str(exc)}
 

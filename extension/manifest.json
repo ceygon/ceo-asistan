@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CEO Asistan",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Comet/Chrome için yerel AGY ve Ollama destekli yan panel sayfa okuyucu ve tarayıcı eylem asistanı.",
   "permissions": [
     "sidePanel",

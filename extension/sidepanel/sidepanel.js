@@ -21,6 +21,8 @@ const state = {
   provider: "agy", // agy | ollama
   agyModels: [],
   ollamaModels: [],
+  agyError: "",
+  ollamaError: "",
   agyModel: "gemini-4-hydrogen-low",
   ollamaModel: "",
   ollamaUrl: DEFAULT_OLLAMA_URL,
@@ -111,11 +113,23 @@ function setMode(mode) {
   savePrefs();
 }
 
+function syncProviderNotice() {
+  if (!state.connected) return;
+  if (state.provider === "agy" && !state.agyModels.length) {
+    showNotice(`AGY: ${state.agyError || "Model listesi alınamadı. Terminalde 'agy' ile giriş yapıp ↻ Yenile'ye basın."}`);
+  } else if (state.provider === "ollama" && !state.ollamaModels.length) {
+    showNotice(`Ollama: ${state.ollamaError || "Ollama sunucusuna ulaşılamadı (http://127.0.0.1:11434)."}`);
+  } else {
+    showNotice("");
+  }
+}
+
 function setProvider(provider) {
   state.provider = provider === "ollama" ? "ollama" : "agy";
   els.provAgyBtn.classList.toggle("active", state.provider === "agy");
   els.provOllamaBtn.classList.toggle("active", state.provider === "ollama");
   populateModelSelect();
+  syncProviderNotice();
   savePrefs();
 }
 
@@ -237,11 +251,11 @@ function handleHostMessage(msg) {
   if (msg.type === "catalog") {
     state.agyModels = msg.agy?.ok ? (msg.agy.models || []) : [];
     state.ollamaModels = msg.ollama?.ok ? (msg.ollama.models || []) : [];
+    state.agyError = msg.agy?.error || "";
+    state.ollamaError = msg.ollama?.error || "";
     setProvider(state.provider);
-    if (!msg.agy?.ok && !msg.ollama?.ok) {
+    if (!msg.agy?.ok && !msg.ollama?.ok && state.provider === "agy" && !state.agyError) {
       showNotice("Hem AGY hem Ollama model listesi alınamadı. Ayarları kontrol edin.");
-    } else {
-      showNotice("");
     }
     return;
   }

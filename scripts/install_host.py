@@ -30,8 +30,27 @@ WINDOWS_BROWSER_REG_PATHS = [
     ("Perplexity Comet", f"Software\\Perplexity\\Comet\\NativeMessagingHosts\\{HOST_NAME}"),
     ("Comet Root", f"Software\\Comet\\NativeMessagingHosts\\{HOST_NAME}"),
     ("Comet Browser", f"Software\\Comet\\Browser\\NativeMessagingHosts\\{HOST_NAME}"),
+    ("Brave", f"Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\{HOST_NAME}"),
+    ("Vivaldi", f"Software\\Vivaldi\\NativeMessagingHosts\\{HOST_NAME}"),
+    ("Opera", f"Software\\Opera Software\\NativeMessagingHosts\\{HOST_NAME}"),
     ("Chromium", f"Software\\Chromium\\NativeMessagingHosts\\{HOST_NAME}"),
 ]
+
+
+def _win_short_path(path_str: str) -> str:
+    """Return 8.3 short path on Windows when available (avoids Turkish/Unicode .bat issues)."""
+    if not IS_WINDOWS or not path_str:
+        return path_str
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(1024)
+        res = ctypes.windll.kernel32.GetShortPathNameW(str(path_str), buf, 1024)
+        if res and buf.value:
+            return buf.value
+    except Exception:
+        pass
+    return path_str
 
 MAC_BROWSER_HOST_DIRS = [
     ("Chrome", Path.home() / "Library/Application Support/Google/Chrome/NativeMessagingHosts"),
@@ -145,14 +164,18 @@ def main() -> int:
 
     if IS_WINDOWS:
         launcher = HOST_DIR / "run_host.bat"
+        safe_agy = _win_short_path(agy_bin)
+        safe_py = _win_short_path(sys.executable)
+        safe_host = _win_short_path(str(host_py))
         bat_content = (
             "@echo off\r\n"
+            "chcp 65001 >nul\r\n"
             "set PYTHONUTF8=1\r\n"
             "set PYTHONUNBUFFERED=1\r\n"
-            f'set "AGY_BIN={agy_bin}"\r\n'
-            f'"{sys.executable}" -u "{host_py}" %*\r\n'
+            f'set "AGY_BIN={safe_agy}"\r\n'
+            f'"{safe_py}" -u "{safe_host}" %*\r\n'
         )
-        with open(launcher, "w", encoding="ascii", newline="") as fh:
+        with open(launcher, "w", encoding="utf-8", newline="") as fh:
             fh.write(bat_content)
 
         ok_ping, ping_detail = ping_host(["cmd.exe", "/d", "/c", str(launcher)])
@@ -216,21 +239,21 @@ def main() -> int:
                 target.write_text(manifest_text, encoding="utf-8")
                 registered_browsers.append({"tarayici": label, "yol": str(target)})
 
-    print(
-        json.dumps(
-            {
-                "sonuç": "TAMAM",
-                "extension_id": ext_id,
-                "agent_profili": profile_state,
-                "live_context_dir": str(LIVE_CONTEXT_DIR),
-                "host_manifest": str(manifest_file),
-                "kayitli_tarayicilar": registered_browsers,
-                "denetimler": checks,
-            },
-            ensure_ascii=False,
-            indent=2,
+    summary_payload: dict[str, Any] = {
+        "sonuç": "TAMAM",
+        "extension_id": ext_id,
+        "agent_profili": profile_state,
+        "live_context_dir": str(LIVE_CONTEXT_DIR),
+        "host_manifest": str(manifest_file),
+        "kayitli_tarayicilar": registered_browsers,
+        "denetimler": checks,
+    }
+    if not agy_catalog.get("ok"):
+        summary_payload["uyari"] = (
+            "Antigravity CLI (agy) modelleri henüz listelenemedi. "
+            "Terminalde 'agy' yazıp oturum açın (veya agy CLI kurulu olduğundan emin olun)."
         )
-    )
+    print(json.dumps(summary_payload, ensure_ascii=False, indent=2))
     return 0
 
 

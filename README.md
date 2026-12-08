@@ -8,16 +8,22 @@ Perplexity Comet, Google Chrome, Microsoft Edge ve Chromium tarayıcıları içi
 
 Bu repoyu kopyalayıp kendi bilgisayarına kurmak için Antigravity sohbetine şunu yapıştırman yeterli:
 
-> `https://github.com/ceygon/ceo-asistan` reposunu bilgisayarıma klonla, `scripts/install_host.py` kurulumunu çalıştırıp ping testini doğrula, sonra bana tarayıcıda yükleyeceğim `extension` klasör yolunu söyle.
+> `https://github.com/ceygon/ceo-asistan` reposunu bilgisayarıma klonla, `scripts/install_host.py` kurulumunu çalıştırıp ping ve `agy models` testini doğrula (eğer CLI oturumu kapalıysa bana söyle), sonra bana tarayıcıda yükleyeceğim `extension` klasör yolunu söyle.
 
 ---
 
 ## 🔑 Arkadaşlarımın Antigravity (`agy`) Hesabı Nasıl Bağlanır?
 
 Ekstra API anahtarı, token veya ek ayar gerekmez:
-1. Bilgisayarında **Antigravity (`agy` / `agy.exe`)** kurulu ve oturum açık olması yeterlidir.
-2. `KUR.bat` (veya `python scripts/install_host.py`) çalıştığında sistemindeki `agy` yürütülebilir dosyasını **otomatik bulur**, modelleri (`agy models`) algılar ve tarayıcının Native Messaging kaydını oluşturur.
+1. Bilgisayarında **Antigravity CLI (`agy` / `agy.exe`)** kurulu ve oturum açık olması yeterlidir *(not: sadece Antigravity Desktop IDE kuruluysa ayrıca `agy` CLI kurulumu ve bir kez terminalden `agy` ile giriş yapılmış olması gerekir)*.
+2. `KUR.bat` (veya `python scripts/install_host.py`) çalıştığında sistemindeki `agy` yürütülebilir dosyasını **otomatik bulur**, modelleri (`agy models`) algılar ve Chrome, Edge, Comet, Brave, Vivaldi, Opera, Chromium için Native Messaging kaydını oluşturur.
 3. Kendi yerel bilgisayarında **Ollama** kurulu olanlar alt çubuktaki **`☁️ AGY | 🦙 Ollama`** anahtarından tek tıkla kota harcamadan yerel modellere geçebilir; Ollama kurulu olmayanlarda ise eklenti doğrudan **`☁️ AGY`** ile tam işlevle çalışır.
+
+### 🩺 Sorun Giderme: Modeller Gözükmüyorsa?
+1. Yan panelin altındaki kırmızı uyarı mesajını okuyun (eksik `agy.exe` veya kapalı oturum uyarısını doğrudan yazar).
+2. Terminalde `agy --version` ve `agy models` komutlarının model listesi döndürdüğünü doğrulayın; giriş istiyorsa `agy` yazıp oturumu açın ve yan panelde `↻` butonuna basın.
+3. Proje klasöründe `python scripts/install_host.py --kontrol` çalıştırıp hangi adımda eksik olduğunu görün.
+4. Kurulumdan sonra tarayıcıyı (Comet/Chrome) bir kez tamamen kapatıp yeniden açın.
 
 ---
 
