@@ -1,5 +1,5 @@
 import { extractPageMap, clearCopilotOverlays } from "../content/dom_mapper.js";
-import { executePageAction, inspectButtonState, insertIntoFocusedField, clickAutoNextTarget } from "../content/action_executor.js";
+import { executePageAction, inspectButtonState, insertIntoFocusedField } from "../content/action_executor.js";
 import { parseCopilotResponse, assessActionSafety } from "./action_protocol.js";
 
 const HOST_NAME = "com.ceyhun.agy_copilot";
@@ -16,6 +16,7 @@ const SLASH_COMMANDS = [
 const state = {
   port: null,
   connected: false,
+  tabId: Number(new URLSearchParams(window.location.search).get("tabId")) || null,
   mode: "confirm", // confirm | agent
   provider: "agy", // agy | ollama
   agyModels: [],
@@ -32,12 +33,7 @@ const state = {
   lastScan: null,
   activeRunResolvers: new Map(),
   autoNext: {
-    active: false,
-    timerId: null,
-    tabId: null,
-    tabTitle: "",
-    clickCount: 0,
-    lastClickAt: 0
+    active: false
   }
 };
 
@@ -412,7 +408,7 @@ function attachReplyActions(bubbleWrap, rawText) {
   insertBtn.textContent = "↳ Kutuya Yaz";
   insertBtn.addEventListener("click", async () => {
     try {
-      const tab = await getActiveTab();
+      const tab = await getBoundTab();
       if (!tab?.id) return;
       const res = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
@@ -436,15 +432,28 @@ async function getActiveTab() {
   return tab || null;
 }
 
+async function getBoundTab() {
+  if (state.tabId) {
+    try {
+      return await chrome.tabs.get(state.tabId);
+    } catch {
+      return null;
+    }
+  }
+  const t = await getActiveTab();
+  if (t?.id) state.tabId = t.id;
+  return t;
+}
+
 async function refreshTabHeader() {
-  const tab = await getActiveTab();
+  const tab = await getBoundTab();
   if (tab && els.activeTabTitle) {
     els.activeTabTitle.textContent = tab.title || tab.url || "Aktif sekme";
   }
 }
 
 async function scanActiveTab(showBadges = state.showBadges) {
-  const tab = await getActiveTab();
+  const tab = await getBoundTab();
   if (!tab?.id || !/^https?:|^file:/i.test(tab.url || "")) {
     return {
       ok: false,
@@ -518,7 +527,7 @@ async function scanActiveTab(showBadges = state.showBadges) {
 async function toggleBadges() {
   state.showBadges = !state.showBadges;
   els.badgesBtn.setAttribute("aria-pressed", String(state.showBadges));
-  const tab = await getActiveTab();
+  const tab = await getBoundTab();
   if (!tab?.id) return;
   if (state.showBadges) {
     await scanActiveTab(true);
@@ -709,12 +718,13 @@ async function executeActionList(tabId, actions, itemRows, statusSummaryCb) {
         (act.type === "click" || (act.type === "type" && act.submit) || (act.type === "press_key" && (act.key || "Enter") === "Enter"))
       ) {
         await new Promise((r) => setTimeout(r, 350));
-        const activeNow = await getActiveTab();
-        if (activeNow?.id) {
-          if (activeNow.id !== currentTabId || activeNow.status === "loading") {
-            currentTabId = activeNow.id;
+        try {
+          const boundNow = await chrome.tabs.get(currentTabId);
+          if (boundNow?.status === "loading") {
             await waitForTabComplete(currentTabId);
           }
+        } catch {
+          // ignore
         }
       }
     }
@@ -940,157 +950,81 @@ async function startNewChat() {
   await refreshTabHeader();
 }
 
-function withTimeout(promise, ms = 5000, label = "İşlem") {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} zaman aşımı`)), ms))
-  ]);
-}
-
-function stopAutoNext(reasonText = "Durduruldu") {
-  state.autoNext.active = false;
-  if (state.autoNext.timerId) {
-    clearTimeout(state.autoNext.timerId);
-    state.autoNext.timerId = null;
+function renderAutoNextJob(job) {
+  const active = Boolean(job?.active);
+  state.autoNext.active = active;
+  els.autoNextStartBtn.textContent = active ? "Durdur" : "Başlat";
+  els.autoNextStartBtn.classList.toggle("danger", active);
+  els.autoNextToggleBtn.classList.toggle("running", active);
+  if (active) {
+    els.autoNextTabInfo.textContent = `📌 Bu sekme izleniyor: ${job.tabTitle || "Sekme"}`;
+    els.autoNextTabInfo.hidden = false;
+  } else {
+    els.autoNextTabInfo.hidden = true;
+    els.autoNextTabInfo.textContent = "";
   }
-  state.autoNext.tabId = null;
-  state.autoNext.tabTitle = "";
-  els.autoNextStartBtn.textContent = "Başlat";
-  els.autoNextStartBtn.classList.remove("danger");
-  els.autoNextToggleBtn.classList.remove("running");
-  els.autoNextTabInfo.hidden = true;
-  els.autoNextTabInfo.textContent = "";
-  els.autoNextStatus.textContent = reasonText;
+  if (job?.statusText) {
+    els.autoNextStatus.textContent = job.statusText;
+  } else if (!active) {
+    els.autoNextStatus.textContent = "Hazır";
+  }
 }
 
-async function autoNextTick() {
-  if (!state.autoNext.active) return;
-  let nextDelayMs = 600;
+async function syncAutoNextState() {
+  if (!state.tabId) return;
   try {
-    const targetTabId = state.autoNext.tabId;
-    if (!targetTabId) {
-      stopAutoNext("Hedef sekme bulunamadı");
-      return;
+    const res = await chrome.runtime.sendMessage({ type: "AUTONEXT_GET", tabId: state.tabId });
+    if (res?.ok && res.job) {
+      if (res.job.keywords) els.autoNextKeywords.value = res.job.keywords;
+      els.autoNextLoopCheck.checked = Boolean(res.job.loop);
+      renderAutoNextJob(res.job);
     }
+  } catch {
+    // ignore
+  }
+}
 
-    let tabInfo;
+async function stopAutoNext(reasonText = "Durduruldu") {
+  state.autoNext.active = false;
+  if (state.tabId) {
     try {
-      tabInfo = await withTimeout(chrome.tabs.get(targetTabId), 3000, "Sekme kontrolü");
+      await chrome.runtime.sendMessage({ type: "AUTONEXT_STOP", tabId: state.tabId });
     } catch {
-      stopAutoNext("Kilitli sekme kapatıldı");
-      return;
-    }
-
-    if (tabInfo?.title) {
-      state.autoNext.tabTitle = tabInfo.title;
-      els.autoNextTabInfo.textContent = `📌 Kilitli sekme: ${tabInfo.title}`;
-    }
-
-    if (tabInfo?.status === "loading") {
-      els.autoNextStatus.textContent = "⏳ Sayfa yükleniyor…";
-      nextDelayMs = 700;
-      return;
-    }
-
-    const kw = els.autoNextKeywords.value || "Next,İleri,Devam,Continue,Sonraki";
-    const results = await withTimeout(
-      chrome.scripting.executeScript({
-        target: { tabId: targetTabId, allFrames: true },
-        func: inspectButtonState,
-        args: [{ textMatch: kw }]
-      }),
-      5000,
-      "Buton tarama"
-    );
-
-    const frameMatches = (results || []).filter((r) => r?.result?.found);
-    const readyMatch = frameMatches.find((r) => r.result.enabled) || null;
-    const anyMatch = readyMatch || frameMatches[0] || null;
-
-    if (readyMatch) {
-      const now = Date.now();
-      if (now - state.autoNext.lastClickAt < 1800) {
-        els.autoNextStatus.textContent = `⏳ Geçiş bekleniyor ("${readyMatch.result.text}")`;
-        nextDelayMs = 500;
-        return;
-      }
-
-      els.autoNextStatus.textContent = `Tıklanıyor: "${readyMatch.result.text}"`;
-      const targetScope =
-        typeof readyMatch.frameId === "number"
-          ? { tabId: targetTabId, frameIds: [readyMatch.frameId] }
-          : { tabId: targetTabId };
-
-      const clickRes = await withTimeout(
-        chrome.scripting.executeScript({
-          target: targetScope,
-          func: clickAutoNextTarget
-        }),
-        5000,
-        "Auto-Next tıklama"
-      );
-
-      const outcome = clickRes?.[0]?.result;
-      if (outcome?.ok) {
-        state.autoNext.lastClickAt = Date.now();
-        state.autoNext.clickCount += 1;
-        if (!els.autoNextLoopCheck.checked) {
-          stopAutoNext(`✓ Tıklandı: "${outcome.text || readyMatch.result.text}"`);
-          return;
-        }
-        els.autoNextStatus.textContent = `✓ Tıklandı (#${state.autoNext.clickCount}): "${outcome.text || readyMatch.result.text}" — sonraki bekleniyor`;
-        nextDelayMs = 1500;
-        return;
-      }
-      els.autoNextStatus.textContent = `⏳ Tekrar deneniyor: ${outcome?.message || "kilitli"}`;
-      nextDelayMs = 600;
-      return;
-    }
-
-    els.autoNextStatus.textContent = anyMatch
-      ? `⏳ Kilitli: "${anyMatch.result.text}"`
-      : "⏳ Buton aranıyor…";
-  } catch (err) {
-    els.autoNextStatus.textContent = `⏳ Yeniden deneniyor (${err.message || "bekleme"})`;
-    nextDelayMs = 800;
-  } finally {
-    if (state.autoNext.active) {
-      state.autoNext.timerId = setTimeout(autoNextTick, nextDelayMs);
+      // ignore
     }
   }
+  renderAutoNextJob({ active: false, statusText: reasonText });
 }
 
 async function toggleAutoNext() {
   if (state.autoNext.active) {
-    stopAutoNext();
+    await stopAutoNext("Durduruldu");
     return;
   }
-  const tab = await getActiveTab();
+  const tab = await getBoundTab();
   if (!tab?.id || !/^https?:|^file:/i.test(tab.url || "")) {
     els.autoNextStatus.textContent = "Bu sekmede Auto-Next çalışmaz (http/https/file olmalı).";
     return;
   }
-  state.autoNext.active = true;
-  state.autoNext.tabId = tab.id;
-  state.autoNext.tabTitle = tab.title || tab.url || "Sekme";
-  state.autoNext.clickCount = 0;
-  state.autoNext.lastClickAt = 0;
-
-  els.autoNextStartBtn.textContent = "Durdur";
-  els.autoNextStartBtn.classList.add("danger");
-  els.autoNextToggleBtn.classList.add("running");
-  els.autoNextTabInfo.textContent = `📌 Kilitli sekme: ${state.autoNext.tabTitle}`;
-  els.autoNextTabInfo.hidden = false;
-  els.autoNextStatus.textContent = "İzleniyor (başka sekmeye geçebilirsiniz)…";
-  autoNextTick();
+  const res = await chrome.runtime.sendMessage({
+    type: "AUTONEXT_START",
+    tabId: tab.id,
+    keywords: els.autoNextKeywords.value || "Next, İleri, Devam, Continue, Sonraki, Submit",
+    loop: els.autoNextLoopCheck.checked
+  });
+  if (res?.ok && res.job) {
+    renderAutoNextJob(res.job);
+  }
 }
 
 async function consumePendingContextAction() {
+  if (!state.tabId) return;
+  const key = `pendingAction_${state.tabId}`;
   try {
-    const data = await chrome.storage.session.get("pendingAction");
-    const act = data?.pendingAction;
+    const data = await chrome.storage.session.get(key);
+    const act = data?.[key];
     if (!act) return;
-    await chrome.storage.session.remove("pendingAction");
+    await chrome.storage.session.remove(key);
     if (act.kind === "summarize") {
       await handleSendPrompt("Bu sayfayı özetle ve ana noktaları çıkar.");
     } else if (act.kind === "solve_form") {
@@ -1162,7 +1096,7 @@ function wireEvents() {
     els.shareAgyBtn.disabled = true;
     showNotice("Ekran görüntüsü ve sayfa içeriği Antigravity'ye aktarılıyor…", false);
     try {
-      const tab = await getActiveTab();
+      const tab = await getBoundTab();
       if (tab?.id && state.showBadges) {
         try {
           await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: clearCopilotOverlays });
@@ -1311,19 +1245,17 @@ function wireEvents() {
     }
   });
 
-  chrome.tabs.onActivated.addListener(() => {
-    refreshTabHeader();
-    scanActiveTab(state.showBadges).catch(() => {});
-  });
-  chrome.tabs.onUpdated.addListener((_tabId, info) => {
-    if (info.status === "complete") {
+  chrome.tabs.onUpdated.addListener((updatedTabId, info) => {
+    if (updatedTabId === state.tabId && info.status === "complete") {
       refreshTabHeader();
       scanActiveTab(state.showBadges).catch(() => {});
     }
   });
   chrome.runtime.onMessage.addListener((msg) => {
-    if (msg?.type === "COPILOT_PENDING_ACTION") {
+    if (msg?.type === "COPILOT_PENDING_ACTION" && (!msg.tabId || msg.tabId === state.tabId)) {
       consumePendingContextAction();
+    } else if (msg?.type === "AUTONEXT_STATE" && msg.tabId === state.tabId) {
+      renderAutoNextJob(msg.job);
     }
   });
 }
@@ -1332,10 +1264,12 @@ async function init() {
   await loadPrefs();
   applyTheme(state.theme);
   setProvider(state.provider);
+  await getBoundTab();
   wireEvents();
   connectNativeHost();
   await refreshTabHeader();
   await scanActiveTab(false).catch(() => {});
+  await syncAutoNextState();
   await consumePendingContextAction();
 }
 

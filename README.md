@@ -26,7 +26,8 @@ Ekstra API anahtarı, token veya ek ayar gerekmez:
 - **2 Akıllı Mod (Sıfır Mod Değiştirme Eforu):**
   - **✋ Onaylı:** Normal soru sorduğunda doğrudan yanıt verir; *"formu doldur / Next'e bas / Sözcü'ye git"* gibi eylem istediğinde adımları kartta gösterir, **`▶ Uygula`** dedikten sonra uygular.
   - **⚡ Otonom:** Siteye gitme (`navigate`, `open_tab`, `go_back`), arama yapıp Enter'a basma (`type` + `submit`), ürün sepete ekleme, çok adımlı form doldurma, radio/checkbox işaretleme ve klasik/özel menü seçmeyi adım adım kendi yürütür. Parola, gerçek ödeme veya CAPTCHA görünce otomatik durup onay ister.
-- **⏳ Auto-Next (0 Kota):** AI kullanmadan *"Next, İleri, Devam, Continue"* gibi geri sayımlı/kilitli butonları 500ms'de bir izler, aktifleştiği saniye basar.
+- **🧩 Sekme Bazlı İzole Yan Panel:** Her sekme kendi CEO Asistan oturumuna sahiptir; bir sekmede iş yaparken başka sekmeye geçtiğinizde diğer sekmenin açık işlemi karışmaz.
+- **⏳ Auto-Next (0 Kota, Arka Plan Destekli):** AI kullanmadan *"Next, İleri, Devam, Continue"* gibi geri sayımlı/kilitli butonları arka planda izler; başka sekmeye geçseniz bile kendi sekmesinde aktifleştiği saniye basar.
 - **⚡ Slash Komutları (`/`):** Mesaj kutusuna `/` yazınca `/ozet`, `/cevir`, `/form`, `/hata`, `/yanit` kısayolları açılır.
 - **📋 Kopyala & ↳ Kutuya Yaz:** Her yanıtın altında tek tıkla kopyalama ve sayfadaki aktif metin kutusuna doğrudan yazma düğmesi vardır.
 - **📤 AGY'ye Gönder (Canlı Ekran Köprüsü):** Açık sayfanın metnini, etkileşimli elemanlarını ve ekran görüntüsünü standart **`~/.ceo-asistan/live_context/latest_page.md`** + **`latest_screen.png`** dosyalarına kaydeder; Antigravity sohbetinde *"AGY'ye gönderdim, bak"* dediğinde doğrudan bu bağlam okunur.
