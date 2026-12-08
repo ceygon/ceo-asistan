@@ -318,24 +318,44 @@ export function inspectButtonState(target = {}) {
       return false;
     }
     const r = el.getBoundingClientRect();
-    return r.width > 2 && r.height > 2;
+    return el.offsetParent !== null || el.getClientRects().length > 0 || (r.width > 2 && r.height > 2);
   };
 
-  const isEnabled = (el) => {
+  const hasActiveCountdown = (labelText) => {
+    const t = cleanStr(labelText).toLowerCase();
+    if (!t) return false;
+    // Örn: "Next (4s)", "İleri 12 sn", "00:15" — 0 veya 00:00 ise geri sayım bitmiştir
+    const secMatch = t.match(/(?:^|[\s(\[-])(\d{1,3})\s*(?:s|sn|sec|saniye)\b/i);
+    if (secMatch && Number(secMatch[1]) > 0) return true;
+    const clockMatch = t.match(/\b(\d{1,2}):(\d{2})\b/);
+    if (clockMatch && (Number(clockMatch[1]) > 0 || Number(clockMatch[2]) > 0)) return true;
+    return false;
+  };
+
+  const isEnabled = (el, labelText) => {
     if (!el) return false;
     if (el.disabled === true) return false;
     if (el.getAttribute("aria-disabled") === "true") return false;
     const cls = String(el.className || "").toLowerCase();
-    if (/\b(disabled|is-disabled)\b/.test(cls)) return false;
+    if (/\b(disabled|is-disabled|inactive|locked)\b/.test(cls)) return false;
     try {
       const st = window.getComputedStyle(el);
       if (st.pointerEvents === "none") return false;
+      if (st.cursor === "not-allowed") return false;
       if (st.opacity !== "" && parseFloat(st.opacity) < 0.35) return false;
     } catch {
       // ignore
     }
+    if (hasActiveCountdown(labelText)) return false;
     return true;
   };
+
+  const getBtnLabel = (b) =>
+    cleanStr(b.innerText || b.textContent || b.value || b.getAttribute("aria-label") || b.getAttribute("title"));
+
+  document.querySelectorAll('[data-agy-autonext-target="1"]').forEach((n) => {
+    n.removeAttribute("data-agy-autonext-target");
+  });
 
   let el = null;
   if (target.id !== undefined && target.id !== null && String(target.id).trim() !== "") {
@@ -350,39 +370,66 @@ export function inspectButtonState(target = {}) {
       .filter(Boolean);
 
     const buttons = Array.from(
-      document.querySelectorAll('button, input[type="button"], input[type="submit"], a[href], [role="button"]')
-    ).filter(isVisible);
+      document.querySelectorAll('button, input[type="button"], input[type="submit"], a, [role="button"], [aria-label], [title]')
+    ).filter((cand) => {
+      if (!isVisible(cand)) return false;
+      const lbl = getBtnLabel(cand);
+      return lbl.length > 0 && lbl.length <= 80;
+    });
 
-    // Önce tam eşleşme veya başlangıç eşleşmesi, sonra içerme
     for (const kw of keywords) {
       el = buttons.find((b) => {
-        const t = cleanStr(b.innerText || b.textContent || b.value || b.getAttribute("aria-label")).toLowerCase();
+        const t = getBtnLabel(b).toLowerCase();
         return t === kw || t.startsWith(kw + " ") || t.startsWith(kw + "(");
       });
       if (el) break;
     }
     if (!el) {
       for (const kw of keywords) {
-        el = buttons.find((b) => {
-          const t = cleanStr(b.innerText || b.textContent || b.value || b.getAttribute("aria-label")).toLowerCase();
-          return t.includes(kw);
-        });
+        el = buttons.find((b) => getBtnLabel(b).toLowerCase().includes(kw));
         if (el) break;
       }
     }
   }
 
   if (!el) {
-    return { found: false, enabled: false, text: "", id: null };
+    return { found: false, enabled: false, text: "", id: null, countdownDetected: false };
   }
 
-  const label = cleanStr(el.innerText || el.textContent || el.value || el.getAttribute("aria-label"));
+  el.setAttribute("data-agy-autonext-target", "1");
+  const label = getBtnLabel(el);
+  const countdownDetected = hasActiveCountdown(label);
   return {
     found: true,
-    enabled: isEnabled(el),
+    enabled: isEnabled(el, label),
     text: label,
-    id: el.getAttribute("data-agy-copilot-id") || null
+    id: el.getAttribute("data-agy-copilot-id") || null,
+    countdownDetected
   };
+}
+
+export function clickAutoNextTarget() {
+  const cleanStr = (v) => String(v || "").replace(/\s+/g, " ").trim();
+  const el = document.querySelector('[data-agy-autonext-target="1"]');
+  if (!el) return { ok: false, text: "", message: "Hedef buton artık sayfada değil." };
+  if (el.disabled === true || el.getAttribute("aria-disabled") === "true") {
+    return { ok: false, text: "", message: "Buton henüz kilitli." };
+  }
+  const label = cleanStr(el.innerText || el.textContent || el.value || el.getAttribute("aria-label") || el.getAttribute("title"));
+  try {
+    el.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+  } catch {
+    // ignore
+  }
+  const opts = { bubbles: true, cancelable: true, view: window };
+  el.dispatchEvent(new PointerEvent("pointerdown", opts));
+  el.dispatchEvent(new MouseEvent("mousedown", opts));
+  if (typeof el.focus === "function") el.focus({ preventScroll: true });
+  el.dispatchEvent(new PointerEvent("pointerup", opts));
+  el.dispatchEvent(new MouseEvent("mouseup", opts));
+  if (typeof el.click === "function") el.click();
+  else el.dispatchEvent(new MouseEvent("click", opts));
+  return { ok: true, text: label, message: `"${label}" tıklandı.` };
 }
 
 export function insertIntoFocusedField(rawText = "") {
